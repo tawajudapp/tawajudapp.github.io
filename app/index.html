@@ -57,7 +57,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--p2)}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
 .sheet h3{margin-top:0;font-size:18px}
 .camv{position:fixed;inset:0;background:#000;z-index:200;display:flex;flex-direction:column;color:#fff}.camtop{padding:14px;display:flex;gap:10px;align-items:center}.camx{background:#ffffff33;color:#fff;border:0;border-radius:50%;width:36px;height:36px;font-size:16px}.cmt{font-weight:800;font-size:18px;flex:1}.camvid{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden}.camvid video{max-width:100%;max-height:100%}.camfoot{padding:16px;text-align:center}.cmc{font-size:56px;font-weight:900;min-height:70px}.cms{font-size:14px;opacity:.85;margin-bottom:8px}
-.toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:11px 18px;border-radius:14px;z-index:99;max-width:90%;text-align:center;font-weight:600}
+.tb{border-collapse:collapse;width:100%;font-size:13px}.tb th,.tb td{padding:8px 10px;border-bottom:1px solid var(--bg);text-align:center;white-space:nowrap}.tb th{background:var(--bg);font-size:12px;color:var(--mut)}.tb .fc{position:sticky;right:0;background:#fff;text-align:right;min-width:90px;z-index:1;box-shadow:-2px 0 4px rgba(0,0,0,.04)}.tb th.fc{background:var(--bg)}.sh td.dc{min-width:30px;padding:6px 4px;font-weight:800;cursor:pointer;position:relative}.sh td.dc i{font-size:8px;position:absolute;top:0;left:1px;font-style:normal}textarea{width:100%;border:1.5px solid var(--line,#e2e8f0);border-radius:12px;padding:10px;font:inherit;box-sizing:border-box}.toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:11px 18px;border-radius:14px;z-index:99;max-width:90%;text-align:center;font-weight:600}
 .big{border:0;width:100%;padding:22px;border-radius:24px;font-size:22px;font-weight:800;color:#fff;cursor:pointer;box-shadow:0 8px 20px rgba(15,118,110,.3)}
 .big.in{background:linear-gradient(135deg,var(--p),var(--p2))}.big.out{background:linear-gradient(135deg,#b91c1c,#ef4444)}.big:disabled{opacity:.55}
 .gps{display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--bg);font-size:13px;font-weight:600;margin:10px 0}
@@ -304,10 +304,12 @@ function repHome(v) {
     h += '<div class="grid"><button class="tile" id="t1"><div class="ic">✅</div>مهامي' + (d.openTasks ? '<span class="badge">' + d.openTasks + '</span>' : '') + '<small>المطلوب منك</small></button>' +
       '<button class="tile" id="t2"><div class="ic">📷</div>تصوير ميداني<small>رفع صور للفرع</small></button>' +
       '<button class="tile" id="t3"><div class="ic">🗓️</div>طلب إجازة / عذر<small>يصل للمشرف</small></button>' +
-      '<button class="tile" id="t4"><div class="ic">🕘</div>سجل حضوري<small>هذا الشهر</small></button></div>';
+      '<button class="tile" id="t4"><div class="ic">🕘</div>سجل حضوري<small>هذا الشهر</small></button>' +
+      '<button class="tile" id="t5"><div class="ic">📝</div>تقرير اليوم<small>عن الفرع للمشرف</small></button>' +
+      '<button class="tile" id="t6"><div class="ic">📦</div>مخزون الفرع<small>الكميات المتاحة</small></button></div>';
     if (d.today.length) h += '<h3>تسجيلات اليوم</h3><div class="card">' + d.today.map(function (a) { return '<div class="kv"><span>' + esc(a.branch) + '</span><b>' + fT(a.inAt) + ' ← ' + (a.outAt ? fT(a.outAt) : '…') + '</b></div>'; }).join('') + '</div>';
     b.innerHTML = h;
-    $('#t1').onclick = function () { S.tab = 'tasks'; render(); }; $('#t2').onclick = function () { push(repFieldPhoto); }; $('#t3').onclick = function () { S.tab = 'leaves'; render(); }; $('#t4').onclick = function () { push(repHistory); };
+    $('#t1').onclick = function () { S.tab = 'tasks'; render(); }; $('#t2').onclick = function () { push(repFieldPhoto); }; $('#t3').onclick = function () { S.tab = 'leaves'; render(); }; $('#t4').onclick = function () { push(repHistory); }; $('#t5').onclick = function () { push(repReport); }; $('#t6').onclick = function () { push(repStock); };
     if (d.challenge) { $('#chal').onclick = function () { if (d.challenge.kind === 'in' || d.challenge.kind === 'out') liveFlow(d.challenge); else challengeScreen(d.challenge); }; tickCd(); }
     $('#act').onclick = function () { doAct(); };
     paintGps();
@@ -740,7 +742,7 @@ function vioForm(uid) {
 
 function supMore(v) {
   var admin = S.user.role === 'admin';
-  var items = [['leaves', '🗓️', 'طلبات الإجازات والأعذار'], ['devs', '📱', 'طلبات فك وربط الأجهزة'], ['fraud', '🛡️', 'تدقيق الأمان ومكافحة الاحتيال'], ['photos', '🖼️', 'الصور والزيارات الميدانية'], ['tasks', '✅', 'المهام'], ['violations', '⚖️', 'المخالفات والغرامات'], ['branches', '🏬', 'الفروع والإحداثيات'], ['report', '📊', 'التقرير الشهري'], ['audit', '📝', 'سجل تعديلات الحضور']];
+  var items = [['leaves', '🗓️', 'طلبات الإجازات والأعذار'], ['devs', '📱', 'طلبات فك وربط الأجهزة'], ['fraud', '🛡️', 'تدقيق الأمان ومكافحة الاحتيال'], ['photos', '🖼️', 'الصور والزيارات الميدانية'], ['tasks', '✅', 'المهام'], ['violations', '⚖️', 'المخالفات والغرامات'], ['branches', '🏬', 'الفروع والإحداثيات'], ['dreports', '📝', 'تقارير الفروع اليومية'], ['stock', '📦', 'مخزون الفروع'], ['products', '🏷️', 'منتجات الشركة'], ['sheet', '🗓️', 'شيت الحضور والغياب'], ['salary', '💰', 'حاسبة المرتبات'], ['report', '📊', 'التقرير الشهري'], ['audit', '📝', 'سجل تعديلات الحضور']];
   if (admin) items.push(['sups', '👔', 'المشرفون'], ['settings', '⚙️', 'الإعدادات']);
   v.innerHTML = '<div class="top"><h2>المزيد</h2></div><div class="page" style="padding-top:12px"><div class="card">' + items.map(function (i) { return '<div class="li" data-k="' + i[0] + '"><div style="font-size:22px">' + i[1] + '</div><div class="m"><div class="t">' + i[2] + '</div></div>›</div>'; }).join('') + '<div class="li" id="pn"><div style="font-size:22px">🔑</div><div class="m"><div class="t">تغيير الرمز السري</div></div>›</div><div class="li" id="lo"><div style="font-size:22px">🚪</div><div class="m"><div class="t" style="color:var(--bad)">تسجيل الخروج</div></div></div></div></div>';
   v.querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () { push(PAGES[b.getAttribute('data-k')]); }; });
@@ -840,6 +842,124 @@ PAGES.settings = function (v) {
     $('#b').innerHTML = '<div class="card"><label>نطاق الحضور الافتراضي للفروع الجديدة (متر)</label><input id="radius" type="number" value="' + esc(s.radius) + '"><div class="row2"><div><label>بداية الدوام</label><input id="shiftStart" type="time" value="' + esc(s.shiftStart) + '"></div><div><label>سماح التأخير (دقيقة)</label><input id="grace" type="number" value="' + esc(s.grace) + '"></div></div><div class="row2"><div><label>أقصى خطأ GPS مقبول (م)</label><input id="maxAcc" type="number" value="' + esc(s.maxAcc) + '"></div><div><label>مهلة التحدي (دقيقة)</label><input id="challengeMinutes" type="number" value="' + esc(s.challengeMinutes) + '"></div></div><div class="row2"><div><label>احتمال التحدي كل 5 دقائق (0-1)</label><input id="challengeProb" type="number" step="0.01" value="' + esc(s.challengeProb) + '"></div><div><label>أقصى تحديات في اليوم</label><input id="maxChallenges" type="number" value="' + esc(s.maxChallenges) + '"></div></div><label>صورة تحقق عند الانصراف</label><select id="requireOutPhoto"><option value="1"' + (s.requireOutPhoto === '1' ? ' selected' : '') + '>مطلوبة</option><option value="0"' + (s.requireOutPhoto === '0' ? ' selected' : '') + '>غير مطلوبة</option></select><br><button class="btn b" id="go">حفظ</button></div>' + (r.sheetUrl ? '<div class="card"><b>قاعدة البيانات (Google Sheets)</b><div class="s" style="font-size:13px;color:var(--mut);margin:6px 0">كل البيانات محفوظة في هذا الملف على حساب جوجل الخاص بك:</div><a class="btn o b" target="_blank" href="' + esc(r.sheetUrl) + '">فتح الجدول</a></div>' : '');
     $('#go').onclick = function () { var p = {}; ['radius', 'shiftStart', 'grace', 'maxAcc', 'challengeMinutes', 'challengeProb', 'maxChallenges', 'requireOutPhoto'].forEach(function (k) { p[k] = $('#' + k).value; }); busy(this, function () { return api('settingsSave', p).then(function () { toast('تم الحفظ'); }); }); };
   }, fail);
+};
+
+/* ---------- ميزات جديدة: التقارير اليومية، المنتجات والمخزون، شيت الحضور، المرتبات ---------- */
+function dlCSV(name, rows) {
+  var csv = '\ufeff' + rows.map(function (r) { return r.map(function (c) { c = (c === undefined || c === null) ? '' : String(c); return /[",\n;]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\r\n');
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = name + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 500); toast('تم تنزيل ملف Excel (CSV)');
+}
+var KC = { full: ['✓', 'حضور', '#dcfce7', '#166534'], half: ['½', 'نصف يوم', '#fef3c7', '#92400e'], perm: ['إذن', 'إذن', '#dbeafe', '#1e40af'], absent: ['غ', 'غياب', '#fee2e2', '#991b1b'], off: ['—', 'إجازة أسبوعية', '#f1f5f9', '#94a3b8'], '': ['', '', '#fff', '#94a3b8'] };
+function repReport(v) {
+  v.innerHTML = topbar('تقرير اليوم عن الفرع') + '<div class="page" style="padding-top:12px" id="b">' + spin() + '</div>'; bindBack();
+  var photo = '';
+  api('myReports').then(function (r) {
+    var brs = r.branches; if (!brs.length) { $('#b').innerHTML = '<div class="empty">لا يوجد فرع مرتبط بحسابك</div>'; return; }
+    var cur = brs[0].id;
+    function paint() {
+      var mine = r.items.filter(function (x) { return x.branchId === cur; })[0] || {};
+      $('#b').innerHTML = '<div class="card">' + (brs.length > 1 ? '<label>الفرع</label><select id="br">' + brs.map(function (b) { return '<option value="' + b.id + '"' + (b.id === cur ? ' selected' : '') + '>' + esc(b.name) + '</option>'; }).join('') + '</select><br>' : '<b>' + esc(brs[0].name) + '</b><div class="s" style="color:var(--mut);font-size:13px">' + fD(r.date) + '</div>') +
+        (mine.id ? '<div class="info" style="margin:10px 0">✅ تم إرسال تقرير اليوم. تقدر تعدّله وترسله تاني.</div>' : '') +
+        '<label>اللي تم في الفرع النهاردة</label><textarea id="tx" rows="5" placeholder="مثال: رتبنا الرفوف، عرض المشروبات، تسليم بضاعة...">' + esc(mine.text || '') + '</textarea><label>مشاكل أو ملاحظات</label><textarea id="is" rows="3" placeholder="نقص بضاعة، شكوى، ...">' + esc(mine.issues || '') + '</textarea>' +
+        '<div style="margin:8px 0"><button class="btn o" id="ph">📷 إضافة صورة (اختياري)</button> <span id="pn" class="s" style="font-size:12px;color:var(--mut)">' + (mine.photoId ? 'صورة محفوظة' : '') + '</span></div><button class="btn b" id="sv">إرسال التقرير للمشرف</button></div>';
+      if ($('#br')) $('#br').onchange = function () { cur = this.value; photo = ''; paint(); };
+      $('#ph').onclick = function () { snapPhoto('environment', 'صوّر الفرع').then(function (d) { photo = d; $('#pn').textContent = 'تم التقاط الصورة ✓'; }, function (e) { fail(e); }); };
+      $('#sv').onclick = function () { var b = this; busy(b, function () { return api('reportSave', { branchId: cur, text: $('#tx').value, issues: $('#is').value, data: photo }).then(function () { toast('تم إرسال التقرير ✅'); photo = ''; return api('myReports').then(function (x) { r = x; paint(); }); }); }); };
+    }
+    paint();
+  }, fail);
+}
+function repStock(v) {
+  v.innerHTML = topbar('مخزون الفرع') + '<div class="page" style="padding-top:12px" id="b">' + spin() + '</div>'; bindBack();
+  function load(bid) {
+    api('stockMy', { branchId: bid || '' }).then(function (r) {
+      var h = '<div class="card">' + (r.branches.length > 1 ? '<label>الفرع</label><select id="br">' + r.branches.map(function (b) { return '<option value="' + b.id + '"' + (b.id === r.branchId ? ' selected' : '') + '>' + esc(b.name) + '</option>'; }).join('') + '</select>' : '<b>' + esc((r.branches[0] || {}).name) + '</b>') + '<div class="s" style="color:var(--mut);font-size:13px;margin-top:4px">سجّل الكمية المتاحة من كل صنف النهاردة (' + fD(r.date) + ')</div></div>';
+      h += r.items.length ? '<div class="card">' + r.items.map(function (x) { return '<div class="li" style="cursor:default"><div class="m"><div class="t">' + esc(x.name) + '</div><div class="s">' + esc(x.unit) + (x.date ? ' · آخر تسجيل ' + fD(x.date) : '') + '</div></div><input type="number" min="0" inputmode="decimal" class="qt" data-p="' + x.id + '" value="' + esc(x.qty) + '" style="width:90px;text-align:center"></div>'; }).join('') + '<br><button class="btn b" id="sv">حفظ المخزون</button></div>' : '<div class="empty">لا توجد أصناف بعد. المشرف هيضيفها.</div>';
+      $('#b').innerHTML = h;
+      if ($('#br')) $('#br').onchange = function () { load(this.value); };
+      if ($('#sv')) $('#sv').onclick = function () { var b = this, items = [].slice.call(document.querySelectorAll('.qt')).map(function (i) { return { productId: i.getAttribute('data-p'), qty: i.value }; }); busy(b, function () { return api('stockSave', { branchId: r.branchId, items: items }).then(function (x) { toast('تم حفظ ' + x.saved + ' صنف ✅'); load(r.branchId); }); }); };
+    }, fail);
+  }
+  load('');
+}
+PAGES.dreports = function (v) {
+  var date = todayStr();
+  v.innerHTML = topbar('تقارير الفروع اليومية') + '<div class="page" style="padding-top:12px"><input type="date" id="d" value="' + date + '"><br><br><div id="b">' + spin() + '</div></div>'; bindBack();
+  function load() { api('reports', { date: date }).then(function (r) {
+    $('#b').innerHTML = (r.missing ? '<div class="info">⚠️ ' + r.missing + ' فرع لم يرسل تقرير اليوم</div>' : '<div class="info" style="background:var(--okl)">كل الفروع أرسلت تقاريرها ✅</div>') + r.items.map(function (b) {
+      return '<div class="card"><div style="display:flex;justify-content:space-between"><b>🏬 ' + esc(b.branch) + '</b>' + (b.submitted ? tag('تم الإرسال', 'ok') : tag('لم يُرسل', 'bad')) + '</div>' + b.reports.map(function (x) { return '<div style="margin-top:8px"><div class="s" style="font-size:12px;color:var(--mut)">' + esc(x.by) + ' · ' + fT(x.ts) + '</div><div style="white-space:pre-wrap">' + esc(x.text) + '</div>' + (x.issues ? '<div class="info" style="margin-top:6px">⚠️ ' + esc(x.issues) + '</div>' : '') + (x.photoId ? '<div style="margin-top:6px">' + img(x.photoId) + '</div>' : '') + '</div>'; }).join('') + '</div>'; }).join('') || '<div class="empty">لا توجد فروع</div>';
+    hydrateImgs($('#b')); }, fail); }
+  $('#d').onchange = function () { date = this.value || date; load(); }; load();
+};
+PAGES.products = function (v) {
+  v.innerHTML = topbar('منتجات الشركة') + '<div class="page" style="padding-top:12px" id="b">' + spin() + '</div>'; bindBack();
+  function load() { api('products').then(function (r) {
+    $('#b').innerHTML = '<div class="card"><b>إضافة صنف</b><div class="row2"><div><label>اسم الصنف</label><input id="pn"></div><div><label>الوحدة</label><input id="pu" placeholder="علبة"></div></div><br><button class="btn b" id="pa">إضافة</button></div>' +
+      '<div class="card"><b>لصق قائمة أصناف</b><div class="s" style="font-size:12px;color:var(--mut)">صنف في كل سطر، والوحدة بعد علامة | (اختياري). تقدر تنسخ عمود من Google Sheet وتلصقه هنا.</div><textarea id="bk2" rows="4" placeholder="لبن 1 لتر|علبة&#10;جبنة رومي|كيلو"></textarea><br><button class="btn o" id="pb">إضافة القائمة</button></div>' +
+      '<h3>الأصناف (' + r.items.length + ')</h3><div class="card">' + (r.items.length ? r.items.map(function (x) { return '<div class="li" style="cursor:default"><div class="m"><div class="t">' + esc(x.name) + '</div><div class="s">' + esc(x.unit) + '</div></div><button class="btn sm r" data-x="' + x.id + '">حذف</button></div>'; }).join('') : '<div class="empty">لا توجد أصناف</div>') + '</div>';
+    $('#pa').onclick = function () { var b = this; busy(b, function () { return api('productSave', { name: $('#pn').value, unit: $('#pu').value }).then(function () { toast('تمت الإضافة'); load(); }); }); };
+    $('#pb').onclick = function () { var b = this; busy(b, function () { return api('productSave', { bulk: $('#bk2').value }).then(function (x) { toast('تمت إضافة ' + x.added + ' صنف'); load(); }); }); };
+    document.querySelectorAll('[data-x]').forEach(function (b) { b.onclick = function () { api('productToggle', { id: b.getAttribute('data-x') }).then(load, fail); }; });
+  }, fail); }
+  load();
+};
+PAGES.stock = function (v) {
+  v.innerHTML = topbar('مخزون الفروع') + '<div class="page" style="padding-top:12px" id="b">' + spin() + '</div>'; bindBack();
+  api('stockSummary').then(function (r) {
+    var h = '<div class="card"><div class="s" style="font-size:12px;color:var(--mut)">آخر كمية سجّلها المنسق لكل صنف في كل فرع</div></div>';
+    h += r.products.length ? '<div class="card" style="overflow-x:auto;padding:0"><table class="tb"><thead><tr><th>الفرع</th>' + r.products.map(function (p) { return '<th>' + esc(p.name) + '</th>'; }).join('') + '</tr></thead><tbody>' + r.rows.map(function (b) { return '<tr><td><b>' + esc(b.branch) + '</b></td>' + b.qty.map(function (q) { return '<td>' + (q ? esc(q.q) : '<span style="color:#cbd5e1">—</span>') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">لا توجد أصناف. أضفها من «منتجات الشركة».</div>';
+    h += '<div class="card"><b>تصدير إلى Excel</b><div class="row2"><div><label>من</label><input type="date" id="f" value="' + todayStr() + '"></div><div><label>إلى</label><input type="date" id="t" value="' + todayStr() + '"></div></div><br><button class="btn o" id="e1">📥 تصدير الحالي (كل الفروع)</button><br><br><button class="btn b" id="e2">📥 تصدير السجل حسب التاريخ</button></div>';
+    $('#b').innerHTML = h;
+    $('#e1').onclick = function () { var rows = [['الفرع'].concat(r.products.map(function (p) { return p.name + ' (' + p.unit + ')'; }))]; r.rows.forEach(function (b) { rows.push([b.branch].concat(b.qty.map(function (q) { return q ? q.q : ''; }))); }); dlCSV('مخزون-الفروع-' + todayStr(), rows); };
+    $('#e2').onclick = function () { api('stockExport', { from: $('#f').value, to: $('#t').value }).then(function (x) { dlCSV('سجل-المخزون-' + $('#f').value + '-' + $('#t').value, [['التاريخ', 'الفرع', 'الصنف', 'الوحدة', 'الكمية', 'سجّله']].concat(x.rows)); }, fail); };
+  }, fail);
+};
+PAGES.sheet = function (v) {
+  var month = todayStr().slice(0, 7), data = null;
+  v.innerHTML = topbar('شيت الحضور والغياب') + '<div class="page" style="padding-top:12px"><input type="month" id="m" value="' + month + '"><div class="s" style="font-size:12px;color:var(--mut);margin:6px 0">اضغط على أي يوم لتغييره (نصف يوم / إذن / غياب). الأيام الفاضية تتحسب تلقائي من الحضور.</div><div id="leg"></div><div id="b">' + spin() + '</div><div id="ex"></div></div>'; bindBack();
+  $('#leg').innerHTML = ['full', 'half', 'perm', 'absent'].map(function (k) { return '<span class="tag" style="background:' + KC[k][2] + ';color:' + KC[k][3] + ';margin-left:4px">' + (KC[k][0] === KC[k][1] ? '' : KC[k][0] + ' ') + KC[k][1] + '</span>'; }).join('');
+  function cell(x, d) { var c = x.cells[d], k = KC[c.k] || KC['']; return '<td class="dc" data-u="' + x.id + '" data-d="' + d + '" style="background:' + k[2] + ';color:' + k[3] + '">' + k[0] + (c.l ? '<i>⏰</i>' : '') + '</td>'; }
+  function load() { api('attSheet', { month: month }).then(function (r) {
+    data = r;
+    $('#b').innerHTML = r.items.length ? '<div class="card" style="overflow-x:auto;padding:0"><table class="tb sh"><thead><tr><th class="fc">الاسم</th>' + r.days.map(function (d) { return '<th>' + (+d.slice(8)) + '</th>'; }).join('') + '<th>حضور</th><th>½</th><th>إذن</th><th>غياب</th></tr></thead><tbody>' + r.items.map(function (x) { return '<tr><td class="fc"><b>' + esc(x.name) + '</b><div class="s" style="font-size:10px;color:var(--mut)">' + esc(x.branch) + '</div></td>' + r.days.map(function (d) { return cell(x, d); }).join('') + '<td><b>' + x.cnt.full + '</b></td><td>' + x.cnt.half + '</td><td>' + x.cnt.perm + '</td><td style="color:#991b1b"><b>' + x.cnt.absent + '</b></td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">لا يوجد منسقين ومروجين</div>';
+    $('#ex').innerHTML = '<div class="card"><b>تصدير إلى Excel</b><br><br><button class="btn b" id="em">📥 تصدير الشهر كامل</button><br><br><button class="btn o" id="ew">📥 تصدير آخر 7 أيام</button></div>';
+    $('#em').onclick = function () { exp(r.days); }; $('#ew').onclick = function () { var t = todayStr(); exp(r.days.filter(function (d) { return d <= t; }).slice(-7)); };
+    document.querySelectorAll('.dc').forEach(function (c) { c.onclick = function () { mark(c.getAttribute('data-u'), c.getAttribute('data-d')); }; });
+  }, fail); }
+  function exp(days) {
+    var rows = [['الاسم', 'الكود', 'الفرع'].concat(days.map(function (d) { return d.slice(5); })).concat(['حضور', 'نصف يوم', 'إذن', 'غياب', 'تأخير', 'ساعات'])];
+    data.items.forEach(function (x) { var c = { full: 0, half: 0, perm: 0, absent: 0, late: 0 }; var cells = days.map(function (d) { var k = x.cells[d].k; if (c[k] !== undefined) c[k]++; if (x.cells[d].l) c.late++; return k ? ((KC[k] || [])[1] || '') : ''; }); rows.push([x.name, x.code, x.branch].concat(cells).concat([c.full, c.half, c.perm, c.absent, c.late, x.hours])); });
+    dlCSV('شيت-الحضور-' + month, rows);
+  }
+  function mark(uid, d) {
+    var x = data.items.filter(function (i) { return i.id === uid; })[0], c = x.cells[d];
+    var o = ov('<h3>' + esc(x.name) + '</h3><div class="s" style="color:var(--mut)">' + fD(d) + (c.i ? ' · دخول ' + c.i : '') + (c.o ? ' · خروج ' + c.o : '') + '</div><br><div class="pgrid"><button class="btn g" data-k="full">✓ حضور</button><button class="btn o" data-k="half">½ نصف يوم</button><button class="btn o" data-k="perm">إذن</button><button class="btn r" data-k="absent">غياب</button></div><label>ملاحظة (اختياري)</label><input id="nt" value="' + esc(c.n) + '"><br><button class="btn l b" data-k="auto">رجوع للحساب التلقائي</button><br><br><button class="btn l b" id="cl">إغلاق</button>');
+    $('#cl', o).onclick = o.close;
+    o.querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () { api('dayMark', { userId: uid, date: d, kind: b.getAttribute('data-k'), note: $('#nt', o).value }).then(function () { o.close(); load(); }, fail); }; });
+  }
+  $('#m').onchange = function () { month = this.value || month; load(); }; load();
+};
+PAGES.salary = function (v) {
+  var month = todayStr().slice(0, 7);
+  v.innerHTML = topbar('حاسبة المرتبات') + '<div class="page" style="padding-top:12px"><input type="month" id="m" value="' + month + '"><br><br><div id="b">' + spin() + '</div></div>'; bindBack();
+  function load() { api('salary', { month: month }).then(function (r) {
+    var f = function (n) { return Number(n).toLocaleString('ar-EG', { maximumFractionDigits: 2 }); }, tot = 0;
+    r.items.forEach(function (x) { if (x.net !== '') tot += x.net; });
+    var R = r.rules;
+    $('#b').innerHTML = '<div class="info">قيمة اليوم = المرتب ÷ ' + R.divisor + ' · الغياب ×' + R.absent + ' · نصف يوم ×' + R.half + ' · الإذن ×' + R.perm + (+R.late ? ' · التأخير ×' + R.late : '') + ' · ثم تُخصم الغرامات.</div><button class="btn o" id="rl" style="margin-bottom:12px">⚙️ تعديل قيم الخصم</button>' +
+      r.items.map(function (x) { return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><div><b>' + esc(x.name) + '</b><div class="s" style="font-size:12px;color:var(--mut)">' + esc(x.branch) + ' · ' + esc(x.code) + '</div></div><div style="text-align:left"><label style="margin:0;font-size:11px">المرتب الشهري</label><input type="number" class="sl" data-u="' + x.id + '" value="' + esc(x.salary) + '" style="width:110px;text-align:center" inputmode="decimal"></div></div>' +
+        '<div class="row2" style="margin-top:8px"><div class="kv"><span>حضور</span><b>' + x.full + '</b></div><div class="kv"><span>نصف يوم</span><b>' + x.half + '</b></div><div class="kv"><span>إذن</span><b>' + x.perm + '</b></div><div class="kv"><span>غياب</span><b>' + x.absent + '</b></div><div class="kv"><span>خصم الأيام</span><b>' + f(x.deduction) + '</b></div><div class="kv"><span>غرامات</span><b>' + f(x.fines) + '</b></div></div>' +
+        '<div style="margin-top:8px;padding:10px;border-radius:12px;background:var(--okl);display:flex;justify-content:space-between"><b>صافي المرتب</b><b style="font-size:18px">' + (x.net === '' ? 'اكتب المرتب' : f(x.net)) + '</b></div></div>'; }).join('') +
+      '<div class="card" style="display:flex;justify-content:space-between"><b>إجمالي المرتبات المستحقة</b><b>' + f(tot) + '</b></div><button class="btn b" id="ex">📥 تصدير المرتبات إلى Excel</button>';
+    $('#rl').onclick = function () {
+      var o = ov('<h3>قيم الخصم</h3><div class="row2"><div><label>قسمة المرتب على (يوم)</label><input id="r1" type="number" value="' + esc(R.divisor) + '"></div><div><label>الإجازة الأسبوعية (0=أحد … 5=جمعة)</label><input id="r7" value="' + esc(R.offDays) + '"></div></div><div class="row2"><div><label>الغياب (× يوم)</label><input id="r2" type="number" step="0.05" value="' + esc(R.absent) + '"></div><div><label>نصف اليوم (× يوم)</label><input id="r3" type="number" step="0.05" value="' + esc(R.half) + '"></div></div><div class="row2"><div><label>الإذن (× يوم)</label><input id="r4" type="number" step="0.05" value="' + esc(R.perm) + '"></div><div><label>التأخير (× يوم)</label><input id="r5" type="number" step="0.05" value="' + esc(R.late) + '"></div></div><label>أقل ساعات لليوم الكامل (0 = غير مفعّل)</label><input id="r6" type="number" step="0.5" value="' + esc(R.minHalfHours) + '"><br><br><button class="btn b" id="rs">حفظ</button> <button class="btn l" id="rc">إلغاء</button>');
+      $('#rc', o).onclick = o.close;
+      $('#rs', o).onclick = function () { var b = this; busy(b, function () { return api('rulesSave', { dayDivisor: $('#r1', o).value, absentFactor: $('#r2', o).value, halfFactor: $('#r3', o).value, permFactor: $('#r4', o).value, lateFactor: $('#r5', o).value, minHalfHours: $('#r6', o).value, offDays: $('#r7', o).value }).then(function () { o.close(); toast('تم حفظ القيم'); load(); }); }); };
+    };
+    document.querySelectorAll('.sl').forEach(function (i) { i.onchange = function () { api('salarySet', { userId: i.getAttribute('data-u'), salary: i.value }).then(function () { toast('تم حفظ المرتب'); load(); }, fail); }; });
+    $('#ex').onclick = function () { var rows = [['الاسم', 'الكود', 'الفرع', 'المرتب', 'حضور', 'نصف يوم', 'إذن', 'غياب', 'تأخير', 'ساعات', 'خصم الأيام', 'غرامات', 'صافي المرتب']]; r.items.forEach(function (x) { rows.push([x.name, x.code, x.branch, x.salary, x.full, x.half, x.perm, x.absent, x.late, x.hours, x.deduction, x.fines, x.net]); }); dlCSV('المرتبات-' + month, rows); };
+  }, fail); }
+  $('#m').onchange = function () { month = this.value || month; load(); }; load();
 };
 
 window.addEventListener('load', start);
