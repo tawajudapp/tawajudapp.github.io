@@ -333,8 +333,8 @@ function repHome(v) {
     var mo = motionStart();
     gatherFix(4000, 20).then(function (p) {
       var m = mo.stop(), body = { lat: p.lat, lng: p.lng, acc: p.acc, fixes: p.fixes, motion: m, fp: fpInfo() };
-      if (d.open) return api('outStart', body).then(function (r) { if (r.challenge) liveFlow(r.challenge); else { toast('تم تسجيل الانصراف'); load(); } });
-      return api('checkIn', body).then(function (r) { if (r.challenge) liveFlow(r.challenge); else { toast('تم تسجيل الحضور ✅'); load(); } });
+      if (d.open) return api('outStart', body).then(function (r) { if (r.challenge) liveFlow(r.challenge); else { toast('تم تسجيل الانصراف'); load(); waNotify('out'); } });
+      return api('checkIn', body).then(function (r) { if (r.challenge) liveFlow(r.challenge); else { toast('تم تسجيل الحضور ✅'); load(); waNotify('in'); } });
     }).catch(function (e) { mo.stop(); fail(e); }).then(function () { var bb = $('#act'); if (bb) { bb.disabled = false; var o = S.data.rep && S.data.rep.open; bb.textContent = o ? 'تسجيل انصراف' : 'تسجيل حضور'; } });
   }
   load();
@@ -402,7 +402,7 @@ function liveFlow(c) {
     function send() {
       $w('#cmt').textContent = 'جاري الإرسال…'; $w('#cmc').textContent = '';
       api('submitLive', { id: c.id, data1: frames[0].d, data2: frames[1].d, cam: cm.info, dv: Math.round(tinyDiff(frames[0].g, frames[1].g) * 100) / 100, t1: frames[0].t, t2: frames[1].t }).then(function (r) {
-        end(r.pending ? 'اتسجل «معلق» ويراجعه المشرف' : (r.kind === 'out' ? 'تم تسجيل الانصراف ✅' : 'تم تسجيل الحضور ✅'));
+        end(r.pending ? 'اتسجل «معلق» ويراجعه المشرف' : (r.kind === 'out' ? 'تم تسجيل الانصراف ✅' : 'تم تسجيل الحضور ✅')); waNotify(r.kind === 'out' ? 'out' : 'in');
       }, function (e) { end((e && e.msg) || 'تعذر الإرسال'); });
     }
     setTimeout(function () { step(0); }, 1500);
@@ -425,7 +425,7 @@ function backFlow(c) {
     var b = $w('#cmb'); b.style.display = 'block'; b.textContent = '📸 التقاط';
     b.onclick = function () {
       b.disabled = true; b.textContent = 'جاري الإرسال…';
-      api('liveBack', { id: c.id, data: camSnap(cm), cam: cm.info }).then(function (r) { end(r.kind === 'out' ? 'تم تسجيل الانصراف ✅' : 'تم تسجيل الحضور ✅'); }, function (e) { end((e && e.msg) || 'تعذر الإرسال'); });
+      api('liveBack', { id: c.id, data: camSnap(cm), cam: cm.info }).then(function (r) { end(r.kind === 'out' ? 'تم تسجيل الانصراف ✅' : 'تم تسجيل الحضور ✅'); waNotify(r.kind === 'out' ? 'out' : 'in'); }, function (e) { end((e && e.msg) || 'تعذر الإرسال'); });
     };
   }, function (e) {
     if (closed) return;
@@ -488,7 +488,7 @@ function challengeScreen(c) {
   $('#cl', o).onclick = function () { clearInterval(iv); o.close(); render(); };
   $('#snap', o).onclick = function () {
     var b = this;
-    busy(b, function () { return pickImage('user', true).then(function (d) { b.textContent = 'جاري الإرسال…'; return api('submitChallenge', { id: c.id, data: d }); }).then(function (r) { clearInterval(iv); o.close(); toast(r.kind === 'out' ? 'تم تسجيل الانصراف ✅' : 'تم إرسال الصورة ✅'); render(); }); });
+    busy(b, function () { return pickImage('user', true).then(function (d) { b.textContent = 'جاري الإرسال…'; return api('submitChallenge', { id: c.id, data: d }); }).then(function (r) { clearInterval(iv); o.close(); toast(r.kind === 'out' ? 'تم تسجيل الانصراف ✅' : 'تم إرسال الصورة ✅'); render(); waNotify(r.kind === 'out' ? 'out' : 'in'); }); });
   };
 }
 
@@ -538,8 +538,8 @@ function repTasks(v) {
 function repLeaves(v) {
   v.innerHTML = '<div class="top"><h2>الإجازات والأعذار</h2></div><div class="page" style="padding-top:12px"><button class="btn b" id="nw">＋ طلب جديد</button><div id="b">' + spin() + '</div></div>';
   $('#nw').onclick = function () {
-    var o = ov('<h3>طلب إجازة / عذر</h3><label>النوع</label><select id="ty"><option>إجازة</option><option>عذر طارئ</option><option>مرضي</option></select><div class="row2"><div><label>من</label><input type="date" id="f" value="' + todayStr() + '"></div><div><label>إلى</label><input type="date" id="t" value="' + todayStr() + '"></div></div><label>السبب</label><textarea id="r" rows="3"></textarea><br><button class="btn b" id="go">إرسال للمشرف</button>');
-    $('#go', o).onclick = function () { busy(this, function () { return api('leaveRequest', { type: $('#ty', o).value, fromDate: $('#f', o).value, toDate: $('#t', o).value, reason: $('#r', o).value }).then(function () { o.close(); toast('تم إرسال الطلب'); render(); }); }); };
+    var o = ov('<h3>طلب إجازة / عذر</h3><label>النوع</label><select id="ty"><option>إجازة</option><option>عذر طارئ</option><option>مرضي</option><option>إذن</option></select><div class="row2"><div><label>من</label><input type="date" id="f" value="' + todayStr() + '"></div><div><label>إلى</label><input type="date" id="t" value="' + todayStr() + '"></div></div><label>السبب</label><textarea id="r" rows="3"></textarea><br><button class="btn b" id="go">إرسال للمشرف</button>');
+    $('#go', o).onclick = function () { busy(this, function () { return api('leaveRequest', { type: $('#ty', o).value, fromDate: $('#f', o).value, toDate: $('#t', o).value, reason: $('#r', o).value }).then(function () { o.close(); toast('تم إرسال الطلب'); render(); waNotify('leave'); }); }); };
   };
   api('myLeaves').then(function (r) { $('#b').innerHTML = r.items.length ? '<h3>طلباتي</h3><div class="card">' + r.items.map(function (l) { return '<div class="li" style="cursor:default"><div class="m"><div class="t">' + esc(l.type) + ' · ' + esc(l.fromDate) + (l.toDate !== l.fromDate ? ' ← ' + esc(l.toDate) : '') + '</div><div class="s">' + esc(l.reason) + (l.note ? ' · رد المشرف: ' + esc(l.note) : '') + '</div></div>' + tag(LV[l.status][0], LV[l.status][1]) + '</div>'; }).join('') + '</div>' : '<div class="empty">لا توجد طلبات</div>'; }, fail);
 }
@@ -740,12 +740,25 @@ function vioForm(uid) {
   $('#go', o).onclick = function () { busy(this, function () { return api('violationSave', { userId: uid, type: $('#t', o).value, amount: $('#a', o).value, note: $('#n', o).value }).then(function () { o.close(); toast('تم التسجيل'); render(); }); }); };
 }
 
+function waNotify(kind) {
+  return api('waInfo', { kind: kind }).then(function (r) {
+    if (!r.hasPhone) { toast('المشرف' + (r.supName ? ' ' + r.supName : '') + ' لم يسجل رقم واتساب بعد'); return; }
+    var o = ov('<h3>📲 إبلاغ المشرف على واتساب</h3><div class="s" style="color:var(--mut);margin:6px 0">تم التسجيل في التطبيق. اضغط الزر ليفتح واتساب برسالة جاهزة إلى ' + esc(r.supName) + '، ثم اضغط إرسال.</div><pre style="white-space:pre-wrap;background:var(--bg2,#f1f5f9);padding:10px;border-radius:10px;font-family:inherit;font-size:13px">' + esc(r.text) + '</pre><a class="btn b" id="wab" href="' + esc(r.url) + '" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;background:#25d366;color:#fff">فتح واتساب وإرسال</a><br><button class="btn o" id="wax">لاحقًا</button>');
+    $('#wab', o).onclick = function () { setTimeout(function () { o.close(); }, 400); };
+    $('#wax', o).onclick = function () { o.close(); };
+  }, function () {});
+}
+function waPhoneForm() {
+  var o = ov('<h3>📲 رقم واتساب للإشعارات</h3><div class="s" style="color:var(--mut);margin:6px 0">سجّل رقمك على واتساب. المنسقون والمروجون التابعون لك هيبعتولك منه رسالة جاهزة عند الحضور والانصراف والتأخير وطلبات الإجازة والإذن.</div><label>رقم واتساب</label><input id="wp" type="tel" dir="ltr" inputmode="tel" placeholder="01012345678" value="' + esc(S.user.phone || '') + '"><br><button class="btn b" id="go">حفظ</button>');
+  $('#go', o).onclick = function () { busy(this, function () { return api('waPhoneSave', { phone: $('#wp', o).value }).then(function (r) { S.user.phone = r.phone; o.close(); toast('تم حفظ الرقم'); }); }); };
+}
+
 function supMore(v) {
   var admin = S.user.role === 'admin';
-  var items = [['leaves', '🗓️', 'طلبات الإجازات والأعذار'], ['devs', '📱', 'طلبات فك وربط الأجهزة'], ['fraud', '🛡️', 'تدقيق الأمان ومكافحة الاحتيال'], ['photos', '🖼️', 'الصور والزيارات الميدانية'], ['tasks', '✅', 'المهام'], ['violations', '⚖️', 'المخالفات والغرامات'], ['branches', '🏬', 'الفروع والإحداثيات'], ['dreports', '📝', 'تقارير الفروع اليومية'], ['stock', '📦', 'مخزون الفروع'], ['products', '🏷️', 'منتجات الشركة'], ['sheet', '🗓️', 'شيت الحضور والغياب'], ['salary', '💰', 'حاسبة المرتبات'], ['report', '📊', 'التقرير الشهري'], ['audit', '📝', 'سجل تعديلات الحضور']];
+  var items = [['leaves', '🗓️', 'طلبات الإجازات والأعذار'], ['wa', '📲', 'رقم واتساب للإشعارات'], ['devs', '📱', 'طلبات فك وربط الأجهزة'], ['fraud', '🛡️', 'تدقيق الأمان ومكافحة الاحتيال'], ['photos', '🖼️', 'الصور والزيارات الميدانية'], ['tasks', '✅', 'المهام'], ['violations', '⚖️', 'المخالفات والغرامات'], ['branches', '🏬', 'الفروع والإحداثيات'], ['dreports', '📝', 'تقارير الفروع اليومية'], ['stock', '📦', 'مخزون الفروع'], ['products', '🏷️', 'منتجات الشركة'], ['sheet', '🗓️', 'شيت الحضور والغياب'], ['salary', '💰', 'حاسبة المرتبات'], ['report', '📊', 'التقرير الشهري'], ['audit', '📝', 'سجل تعديلات الحضور']];
   if (admin) items.push(['sups', '👔', 'المشرفون'], ['settings', '⚙️', 'الإعدادات']);
   v.innerHTML = '<div class="top"><h2>المزيد</h2></div><div class="page" style="padding-top:12px"><div class="card">' + items.map(function (i) { return '<div class="li" data-k="' + i[0] + '"><div style="font-size:22px">' + i[1] + '</div><div class="m"><div class="t">' + i[2] + '</div></div>›</div>'; }).join('') + '<div class="li" id="pn"><div style="font-size:22px">🔑</div><div class="m"><div class="t">تغيير الرمز السري</div></div>›</div><div class="li" id="lo"><div style="font-size:22px">🚪</div><div class="m"><div class="t" style="color:var(--bad)">تسجيل الخروج</div></div></div></div></div>';
-  v.querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () { push(PAGES[b.getAttribute('data-k')]); }; });
+  v.querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-k'); if (k === 'wa') waPhoneForm(); else push(PAGES[k]); }; });
   $('#pn').onclick = pinForm; $('#lo').onclick = function () { logout(); };
 }
 PAGES.tasks = function (v) {
