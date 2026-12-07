@@ -84,7 +84,7 @@ var $ = function (s, r) { return (r || document).querySelector(s); };
 var S = { user: null, token: localStorage.getItem('tk') || '', dev: localStorage.getItem('dev') || '', tab: 'home', stack: [], data: {}, boot: null };
 S.legacy = S.dev; if (localStorage.getItem('kdev')) S.dev = localStorage.getItem('kdev');
 if (!S.dev) { S.dev = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2)); localStorage.setItem('dev', S.dev); S.legacy = S.dev; }
-var FLAGS = { hw_changed: 'مواصفات الجهاز اختلفت عن آخر حضور', pending_live: 'التحقق الحي لم يكتمل (معلق)', pending_live_out: 'انصراف بدون تحقق حي', cap_exceeded: 'تجاوز حد المعلق الشهري', back_camera: 'صورة بالكاميرا الخلفية', virtual_cam: 'كاميرا افتراضية مشتبه بها', odd_camera: 'مواصفات كاميرا غريبة', not_front: 'ليست الكاميرا الأمامية', static_frames: 'الصورتان متطابقتان تقريباً', fast_frames: 'التقاط سريع جداً', static_gps: 'GPS ثابت بشكل مريب', no_motion: 'لا توجد حركة بالجهاز', out_approval: 'انصراف خارج النطاق بانتظار موافقتك', out_approved: 'انصراف خارج النطاق تمت الموافقة عليه', speed: 'سرعة غير منطقية', low_acc: 'دقة الموقع ضعيفة', travel: 'تنقل غير منطقي بين موقعين', out_far: 'انصراف خارج نطاق الفرع', missed_challenge: 'تجاهل تحدي الصورة', fake_photo: 'صورة تحدٍّ مرفوضة', manual: 'تسجيل يدوي' };
+var FLAGS = { in_far: 'تسجيل حضور خارج نطاق الفرع', hw_changed: 'مواصفات الجهاز اختلفت عن آخر حضور', pending_live: 'التحقق الحي لم يكتمل (معلق)', pending_live_out: 'انصراف بدون تحقق حي', cap_exceeded: 'تجاوز حد المعلق الشهري', back_camera: 'صورة بالكاميرا الخلفية', virtual_cam: 'كاميرا افتراضية مشتبه بها', odd_camera: 'مواصفات كاميرا غريبة', not_front: 'ليست الكاميرا الأمامية', static_frames: 'الصورتان متطابقتان تقريباً', fast_frames: 'التقاط سريع جداً', static_gps: 'GPS ثابت بشكل مريب', no_motion: 'لا توجد حركة بالجهاز', out_approval: 'انصراف خارج النطاق بانتظار موافقتك', out_approved: 'انصراف خارج النطاق تمت الموافقة عليه', speed: 'سرعة غير منطقية', low_acc: 'دقة الموقع ضعيفة', travel: 'تنقل غير منطقي بين موقعين', out_far: 'انصراف خارج نطاق الفرع', missed_challenge: 'تجاهل تحدي الصورة', fake_photo: 'صورة تحدٍّ مرفوضة', manual: 'تسجيل يدوي' };
 var ST = { in: ['حاضر الآن', 'ok'], out: ['انصرف', 'p'], absent: ['لم يحضر', 'bad'], leave: ['إجازة', 'w'] };
 var LV = { pending: ['قيد المراجعة', 'w'], approved: ['تمت الموافقة', 'ok'], rejected: ['مرفوضة', 'bad'] };
 var TS = { new: ['جديدة', 'w'], doing: ['قيد التنفيذ', 'p'], done: ['منتهية', 'ok'] };
@@ -238,7 +238,7 @@ function start() {
   if (!S.token) return api('boot').then(function (b) { S.boot = b; b.needsSetup ? showSetup() : showLogin(); }, function (e) { $('#app').innerHTML = '<div class="empty">' + esc(e.msg) + '<br><br><button class="btn" onclick="location.reload()">إعادة المحاولة</button></div>'; });
   api('me').then(function (r) { S.user = r.user; enter(); }, function () { showLogin(); });
 }
-function logout(silent) { S.token = ''; S.user = null; localStorage.removeItem('tk'); stopPoll(); S.stack = []; S.tab = 'home'; api('boot').then(function (b) { S.boot = b; b.needsSetup ? showSetup() : showLogin(); }, function () { showLogin(); }); if (!silent) toast('تم تسجيل الخروج'); }
+function logout(silent) { fenceStop(); S.token = ''; S.user = null; localStorage.removeItem('tk'); stopPoll(); S.stack = []; S.tab = 'home'; api('boot').then(function (b) { S.boot = b; b.needsSetup ? showSetup() : showLogin(); }, function () { showLogin(); }); if (!silent) toast('تم تسجيل الخروج'); }
 function enter() { S.tab = 'home'; S.stack = []; render(); }
 
 function showSetup() {
@@ -300,6 +300,7 @@ function repHome(v) {
     if (d.challenge) h += '<div class="alert" id="chal" style="margin-top:12px">📸 مطلوب منك تحقق بالكاميرا الآن! اضغط للبدء <div class="s" id="chcd"></div></div>';
     if (open) h += '<div class="kv"><span>وقت الحضور</span><b>' + fT(open.inAt) + '</b></div><div class="kv"><span>الفرع</span><b style="direction:rtl">' + esc(open.branch) + '</b></div>';
     h += '<div class="gps" id="gps">📡 جاري تحديد موقعك…</div>';
+    if (open) h += '<div id="fz" style="margin-bottom:10px"></div>';
     h += '<button class="big ' + (open ? 'out' : 'in') + '" id="act">' + (open ? 'تسجيل انصراف' : 'تسجيل حضور') + '</button></div>';
     h += '<div class="grid"><button class="tile" id="t1"><div class="ic">✅</div>مهامي' + (d.openTasks ? '<span class="badge">' + d.openTasks + '</span>' : '') + '<small>المطلوب منك</small></button>' +
       '<button class="tile" id="t2"><div class="ic">📷</div>تصوير ميداني<small>رفع صور للفرع</small></button>' +
@@ -312,7 +313,7 @@ function repHome(v) {
     $('#t1').onclick = function () { S.tab = 'tasks'; render(); }; $('#t2').onclick = function () { push(repFieldPhoto); }; $('#t3').onclick = function () { S.tab = 'leaves'; render(); }; $('#t4').onclick = function () { push(repHistory); }; $('#t5').onclick = function () { push(repReport); }; $('#t6').onclick = function () { push(repStock); };
     if (d.challenge) { $('#chal').onclick = function () { if (d.challenge.kind === 'in' || d.challenge.kind === 'out') liveFlow(d.challenge); else challengeScreen(d.challenge); }; tickCd(); }
     $('#act').onclick = function () { doAct(); };
-    paintGps();
+    paintGps(); fenceStart(d);
   }
   function tickCd() { var d = S.data.rep; if (!d || !d.challenge) return; var el = $('#chcd'); if (el) el.textContent = 'المتبقي ' + mins(new Date(d.challenge.expiresAt) - Date.now()); }
   function paintGps() {
@@ -753,9 +754,83 @@ function waPhoneForm() {
   $('#go', o).onclick = function () { busy(this, function () { return api('waPhoneSave', { phone: $('#wp', o).value }).then(function (r) { S.user.phone = r.phone; o.close(); toast('تم حفظ الرقم'); }); }); };
 }
 
+/* ---------- السياج الجغرافي: تحقق دوري أثناء فتح التطبيق ---------- */
+var FENCE = { t: null, due: 0, off: 0, min: 60, busy: false, lastFail: 0, last: null, prompt: null };
+var FREASON = { missed: 'لم تصل قراءة (التطبيق كان مغلقًا أو الشاشة مقفلة)', denied: 'تم رفض إذن الموقع', timeout: 'انتهت مهلة قراءة الموقع', unavailable: 'الموقع غير متاح', no_reading: 'لا توجد قراءة', poor_accuracy: 'دقة الموقع ضعيفة', near_boundary: 'قريب من حدود النطاق (غير مؤكد)' };
+function fenceStop() { if (FENCE.t) { clearInterval(FENCE.t); FENCE.t = null; document.removeEventListener('visibilitychange', fenceTick); } FENCE.due = 0; if (FENCE.prompt) { FENCE.prompt.close(); FENCE.prompt = null; } }
+function fenceStart(d) {
+  if (!d.open || !d.fence) { fenceStop(); return; }
+  FENCE.due = new Date(d.fence.dueAt).getTime(); FENCE.off = new Date(d.serverTime).getTime() - Date.now(); FENCE.min = d.fence.pingMin;
+  FENCE.last = d.fence.lastAt ? { at: d.fence.lastAt, state: d.fence.lastState } : null;
+  if (!FENCE.t) { FENCE.t = setInterval(fenceTick, 30000); document.addEventListener('visibilitychange', fenceTick); }
+  fenceChip(); fenceTick();
+}
+function fenceChip() {
+  var e = $('#fz'); if (!e || !FENCE.due) return;
+  var st = FENCE.last ? (FENCE.last.state === 'inside' ? '✅ داخل النطاق' : FENCE.last.state === 'outside' ? '❌ خارج النطاق' : '❔ غير مؤكد') + ' ' + fT(FENCE.last.at) : 'لم يتم بعد';
+  e.innerHTML = '<div class="kv"><span>🛰️ تحقق الموقع الدوري (كل ' + FENCE.min + ' دقيقة)</span><b>' + st + '</b></div><div class="kv"><span>التحقق القادم</span><b>' + fT(new Date(FENCE.due).toISOString()) + '</b></div><div class="s" style="font-size:12px;color:var(--mut);margin:6px 0">يعمل أثناء فتح التطبيق فقط. لو قفلت الشاشة أو الصفحة هيتسجل «غير مؤكد» لحد ما تفتحه.</div><button class="btn o b" id="fzb">📍 أكّد موقعي الآن</button>';
+  $('#fzb').onclick = function () { fenceRead('confirm', true); };
+}
+function fenceTick() {
+  if (document.hidden || !FENCE.due || FENCE.busy || !S.user || S.user.role !== 'rep') return;
+  var now = Date.now() + FENCE.off; if (now < FENCE.due) return;
+  if (Date.now() - FENCE.lastFail < 300000) return;
+  fenceRead(now - FENCE.due > 600000 ? 'return' : 'hourly', false);
+}
+function fenceSend(body, manual) {
+  return api('ping', body).then(function (r) {
+    FENCE.busy = false;
+    if (r.nextDueAt) { FENCE.due = new Date(r.nextDueAt).getTime(); FENCE.last = { at: r.at, state: r.state }; if (FENCE.prompt) { FENCE.prompt.close(); FENCE.prompt = null; } }
+    else { FENCE.lastFail = Date.now(); }
+    fenceChip();
+    if (manual || r.state !== 'inside') toast(r.state === 'inside' ? 'تم التأكيد: داخل النطاق ✅' : r.state === 'outside' ? 'أنت خارج نطاق الفرع (' + r.dist + ' م) وتم تسجيل ذلك' : 'تم التسجيل «غير مؤكد»: ' + (FREASON[r.reason] || ''));
+    return r;
+  }, function (e) { FENCE.busy = false; FENCE.lastFail = Date.now(); });
+}
+function fenceRead(kind, manual) {
+  if (!navigator.geolocation) { FENCE.busy = true; return fenceSend({ reason: 'unavailable', kind: kind }, manual); }
+  FENCE.busy = true;
+  navigator.geolocation.getCurrentPosition(function (p) {
+    fenceSend({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, kind: kind }, manual);
+  }, function (e) {
+    fenceSend({ reason: e.code === 1 ? 'denied' : e.code === 3 ? 'timeout' : 'unavailable', kind: kind }, manual).then(function () { if (!manual) fencePrompt(); });
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+}
+function fencePrompt() {
+  if (FENCE.prompt || !FENCE.due) return;
+  var o = ov('<h3>📍 لسه في الفرع؟</h3><div class="s" style="color:var(--mut);margin:8px 0">محتاجين نتأكد من موقعك. لو الموقع مقفول، فعّله من إعدادات المتصفح ثم اضغط تأكيد.</div><button class="btn b" id="fpc">✅ أكّد موقعي</button><br><button class="btn l b" id="fpx" style="margin-top:8px">لاحقًا</button>', function () { FENCE.prompt = null; });
+  FENCE.prompt = o;
+  $('#fpc', o).onclick = function () { this.disabled = true; this.textContent = 'جاري تحديد الموقع…'; fenceRead('confirm', true); };
+  $('#fpx', o).onclick = function () { o.close(); };
+}
+PAGES.fence = function (v) {
+  v.innerHTML = topbar('السياج الجغرافي والتحقق الدوري') + '<div class="page" style="padding-top:12px"><div class="dt"><input type="date" id="dd" value="' + todayStr() + '"></div><div id="b">' + spin() + '</div></div>'; bindBack();
+  function sc(s) { return s === 'inside' ? ['✅', 'var(--ok)', 'داخل'] : s === 'outside' ? ['❌', 'var(--bad)', 'خارج'] : ['❔', '#b45309', 'غير مؤكد']; }
+  function load() {
+    $('#b').innerHTML = spin();
+    api('fence', { date: $('#dd').value }).then(function (r) {
+      var nOut = r.items.filter(function (x) { return x.open && x.outsideSince; }).length;
+      var h = '<div class="info">التحقق كل ' + r.pingMin + ' دقيقة ويعمل أثناء فتح التطبيق فقط. «غير مؤكد» = لم تصل قراءة، أو رفض الإذن، أو الدقة ضعيفة أو قريب من الحدود. ليس هو «خارج».</div>';
+      h += '<div class="card" style="display:flex;justify-content:space-around;text-align:center"><div><b style="font-size:22px;color:var(--bad)">' + nOut + '</b><div class="s">خارج النطاق الآن</div></div><div><b style="font-size:22px">' + r.items.length + '</b><div class="s">سجلوا حضور</div></div></div>';
+      h += r.items.length ? r.items.map(function (x) {
+        var l = x.last ? sc(x.last.state) : null, pin = x.punch['in'], pout = x.punch.out;
+        var top = x.outsideSince && x.open ? '<span class="tag" style="background:var(--badl);color:#7f1d1d">❌ خارج النطاق منذ ' + fT(x.outsideSince) + '</span>' : (x.last ? '<span class="tag">' + l[0] + ' آخر تحقق ' + l[2] + ' ' + fT(x.last.at) + '</span>' : '<span class="tag">لا يوجد تحقق دوري بعد</span>');
+        return '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>' + esc(x.name) + '</b>' + top + '</div><div class="s" style="font-size:13px;color:var(--mut);margin:4px 0">🏬 ' + esc(x.branch) + ' · نطاق ' + x.radius + ' م</div>' +
+          '<div class="kv"><span>تسجيل الحضور</span><b>' + fT(x.inAt) + (pin ? ' ' + sc(pin.state)[0] + ' ' + sc(pin.state)[2] + ' (' + Math.round(pin.dist) + ' م)' : '') + '</b></div>' +
+          '<div class="kv"><span>تسجيل الانصراف</span><b>' + (x.outAt ? fT(x.outAt) + (pout ? ' ' + sc(pout.state)[0] + ' ' + sc(pout.state)[2] + ' (' + Math.round(pout.dist) + ' م)' : '') : 'لم ينصرف بعد') + '</b></div>' +
+          '<div class="kv"><span>التحقق الدوري</span><b>داخل ' + x.counts.inside + ' · خارج ' + x.counts.outside + ' · غير مؤكد ' + x.counts.unverified + '</b></div>' +
+          (x.slots.length ? '<div style="margin-top:6px">' + x.slots.map(function (s) { var q = sc(s.state); return '<div class="s" style="font-size:12px;display:flex;justify-content:space-between;padding:3px 0;border-top:1px dashed var(--line)"><span>' + fT(s.t) + '</span><span style="color:' + q[1] + ';font-weight:700">' + q[0] + ' ' + q[2] + (s.reason ? ' · ' + esc(FREASON[s.reason] || s.reason) : '') + '</span></div>'; }).join('') + '</div>' : '') + '</div>';
+      }).join('') : '<div class="empty">لا يوجد حضور في هذا اليوم</div>';
+      if (r.attempts.length) h += '<h3>محاولات حضور من خارج النطاق (تم رفضها)</h3><div class="card">' + r.attempts.map(function (a) { return '<div class="kv"><span>' + esc(a.name) + ' · ' + esc(a.branch) + '</span><b>' + fT(a.ts) + ' · ' + Math.round(a.dist) + ' م</b></div>'; }).join('') + '</div>';
+      $('#b').innerHTML = h;
+    }, fail);
+  }
+  $('#dd').onchange = load; load();
+};
+
 function supMore(v) {
   var admin = S.user.role === 'admin';
-  var items = [['leaves', '🗓️', 'طلبات الإجازات والأعذار'], ['wa', '📲', 'رقم واتساب للإشعارات'], ['devs', '📱', 'طلبات فك وربط الأجهزة'], ['fraud', '🛡️', 'تدقيق الأمان ومكافحة الاحتيال'], ['photos', '🖼️', 'الصور والزيارات الميدانية'], ['tasks', '✅', 'المهام'], ['violations', '⚖️', 'المخالفات والغرامات'], ['branches', '🏬', 'الفروع والإحداثيات'], ['dreports', '📝', 'تقارير الفروع اليومية'], ['stock', '📦', 'مخزون الفروع'], ['products', '🏷️', 'منتجات الشركة'], ['sheet', '🗓️', 'شيت الحضور والغياب'], ['salary', '💰', 'حاسبة المرتبات'], ['report', '📊', 'التقرير الشهري'], ['audit', '📝', 'سجل تعديلات الحضور']];
+  var items = [['leaves', '🗓️', 'طلبات الإجازات والأعذار'], ['fence', '📍', 'السياج الجغرافي والتحقق الدوري'], ['wa', '📲', 'رقم واتساب للإشعارات'], ['devs', '📱', 'طلبات فك وربط الأجهزة'], ['fraud', '🛡️', 'تدقيق الأمان ومكافحة الاحتيال'], ['photos', '🖼️', 'الصور والزيارات الميدانية'], ['tasks', '✅', 'المهام'], ['violations', '⚖️', 'المخالفات والغرامات'], ['branches', '🏬', 'الفروع والإحداثيات'], ['dreports', '📝', 'تقارير الفروع اليومية'], ['stock', '📦', 'مخزون الفروع'], ['products', '🏷️', 'منتجات الشركة'], ['sheet', '🗓️', 'شيت الحضور والغياب'], ['salary', '💰', 'حاسبة المرتبات'], ['report', '📊', 'التقرير الشهري'], ['audit', '📝', 'سجل تعديلات الحضور']];
   if (admin) items.push(['sups', '👔', 'المشرفون'], ['settings', '⚙️', 'الإعدادات']);
   v.innerHTML = '<div class="top"><h2>المزيد</h2></div><div class="page" style="padding-top:12px"><div class="card">' + items.map(function (i) { return '<div class="li" data-k="' + i[0] + '"><div style="font-size:22px">' + i[1] + '</div><div class="m"><div class="t">' + i[2] + '</div></div>›</div>'; }).join('') + '<div class="li" id="pn"><div style="font-size:22px">🔑</div><div class="m"><div class="t">تغيير الرمز السري</div></div>›</div><div class="li" id="lo"><div style="font-size:22px">🚪</div><div class="m"><div class="t" style="color:var(--bad)">تسجيل الخروج</div></div></div></div></div>';
   v.querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-k'); if (k === 'wa') waPhoneForm(); else push(PAGES[k]); }; });
@@ -814,9 +889,10 @@ PAGES.violations = function (v) {
   api('violations').then(function (r) { $('#b').innerHTML = '<div class="card"><b>إجمالي الغرامات:</b> ' + r.total + ' ج</div>' + (r.items.length ? '<div class="card">' + r.items.map(function (x) { return '<div class="li" style="cursor:default"><div class="m"><div class="t">' + esc(x.userName) + ' — ' + esc(x.type) + '</div><div class="s">' + fDT(x.ts) + ' · بواسطة ' + esc(x.by) + (x.note ? ' · ' + esc(x.note) : '') + '</div></div><b>' + esc(x.amount) + ' ج</b></div>'; }).join('') + '</div>' : '<div class="empty">لا توجد مخالفات</div>'); }, fail);
 };
 PAGES.branches = function (v) {
-  v.innerHTML = topbar('الفروع والإحداثيات', '<button class="btn sm" id="nw">＋ فرع</button>') + '<div class="page" style="padding-top:12px" id="b">' + spin() + '</div>'; bindBack();
+  v.innerHTML = topbar('الفروع والإحداثيات', (S.user.role === 'admin' ? '<button class="btn sm l" id="ra">تطبيق النطاق</button>' : '') + '<button class="btn sm" id="nw">＋ فرع</button>') + '<div class="page" style="padding-top:12px" id="b">' + spin() + '</div>'; bindBack();
   $('#nw').onclick = function () { branchForm(); };
   api('branches').then(function (r) {
+    if ($('#ra')) $('#ra').onclick = function () { var b = this; if (!confirm('تطبيق نطاق ' + r.radius + ' م (النطاق الافتراضي في الإعدادات) على كل الفروع النشطة؟')) return; busy(b, function () { return api('branchRadiusAll', { radius: r.radius }).then(function (x) { toast('تم تحديث ' + x.count + ' فرع إلى ' + x.radius + ' م'); render(); }); }); };
     $('#b').innerHTML = '<div class="info">نصيحة: وأنت واقف داخل الفرع اضغط «استخدم موقعي الحالي» لتحديد الإحداثيات بدقة.</div>' + (r.items.length ? '<div class="card">' + r.items.map(function (b) { return '<div class="li" data-i="' + b.id + '"><div style="font-size:22px">🏬</div><div class="m"><div class="t">' + esc(b.name) + (b.chain ? ' <small style="color:var(--mut)">' + esc(b.chain) + '</small>' : '') + '</div><div class="s">' + (b.lat !== '' ? '📍 ' + (+b.lat).toFixed(5) + ', ' + (+b.lng).toFixed(5) + ' · النطاق ' + b.radius + ' م' : '⚠️ بلا إحداثيات') + '</div></div>›</div>'; }).join('') + '</div>' : '<div class="empty">لا توجد فروع. أضف أول فرع.</div>');
     $('#b').querySelectorAll('[data-i]').forEach(function (e) { e.onclick = function () { branchForm(r.items.filter(function (x) { return x.id === e.getAttribute('data-i'); })[0], r); }; });
   }, fail);
@@ -852,8 +928,8 @@ PAGES.settings = function (v) {
   v.innerHTML = topbar('الإعدادات') + '<div class="page" style="padding-top:12px" id="b">' + spin() + '</div>'; bindBack();
   api('settings').then(function (r) {
     var s = r.settings;
-    $('#b').innerHTML = '<div class="card"><label>نطاق الحضور الافتراضي للفروع الجديدة (متر)</label><input id="radius" type="number" value="' + esc(s.radius) + '"><div class="row2"><div><label>بداية الدوام</label><input id="shiftStart" type="time" value="' + esc(s.shiftStart) + '"></div><div><label>سماح التأخير (دقيقة)</label><input id="grace" type="number" value="' + esc(s.grace) + '"></div></div><div class="row2"><div><label>أقصى خطأ GPS مقبول (م)</label><input id="maxAcc" type="number" value="' + esc(s.maxAcc) + '"></div><div><label>مهلة التحدي (دقيقة)</label><input id="challengeMinutes" type="number" value="' + esc(s.challengeMinutes) + '"></div></div><div class="row2"><div><label>احتمال التحدي كل 5 دقائق (0-1)</label><input id="challengeProb" type="number" step="0.01" value="' + esc(s.challengeProb) + '"></div><div><label>أقصى تحديات في اليوم</label><input id="maxChallenges" type="number" value="' + esc(s.maxChallenges) + '"></div></div><label>صورة تحقق عند الانصراف</label><select id="requireOutPhoto"><option value="1"' + (s.requireOutPhoto === '1' ? ' selected' : '') + '>مطلوبة</option><option value="0"' + (s.requireOutPhoto === '0' ? ' selected' : '') + '>غير مطلوبة</option></select><br><button class="btn b" id="go">حفظ</button></div>' + (r.sheetUrl ? '<div class="card"><b>قاعدة البيانات (Google Sheets)</b><div class="s" style="font-size:13px;color:var(--mut);margin:6px 0">كل البيانات محفوظة في هذا الملف على حساب جوجل الخاص بك:</div><a class="btn o b" target="_blank" href="' + esc(r.sheetUrl) + '">فتح الجدول</a></div>' : '');
-    $('#go').onclick = function () { var p = {}; ['radius', 'shiftStart', 'grace', 'maxAcc', 'challengeMinutes', 'challengeProb', 'maxChallenges', 'requireOutPhoto'].forEach(function (k) { p[k] = $('#' + k).value; }); busy(this, function () { return api('settingsSave', p).then(function () { toast('تم الحفظ'); }); }); };
+    $('#b').innerHTML = '<div class="card"><label>نطاق الحضور الافتراضي للفروع الجديدة (متر)</label><input id="radius" type="number" value="' + esc(s.radius) + '"><div class="s" style="font-size:12px;color:var(--mut);margin:4px 0">يُطبَّق على الفروع الجديدة فقط. كل فرع قائم يحتفظ بنطاقه المحفوظ، وتقدر تعدله من «الفروع والإحداثيات».</div><label>التحقق الدوري من الموقع (كل كم دقيقة)</label><input id="pingMin" type="number" value="' + esc(s.pingMin) + '"><div class="row2"><div><label>بداية الدوام</label><input id="shiftStart" type="time" value="' + esc(s.shiftStart) + '"></div><div><label>سماح التأخير (دقيقة)</label><input id="grace" type="number" value="' + esc(s.grace) + '"></div></div><div class="row2"><div><label>أقصى خطأ GPS مقبول (م)</label><input id="maxAcc" type="number" value="' + esc(s.maxAcc) + '"></div><div><label>مهلة التحدي (دقيقة)</label><input id="challengeMinutes" type="number" value="' + esc(s.challengeMinutes) + '"></div></div><div class="row2"><div><label>احتمال التحدي كل 5 دقائق (0-1)</label><input id="challengeProb" type="number" step="0.01" value="' + esc(s.challengeProb) + '"></div><div><label>أقصى تحديات في اليوم</label><input id="maxChallenges" type="number" value="' + esc(s.maxChallenges) + '"></div></div><label>صورة تحقق عند الانصراف</label><select id="requireOutPhoto"><option value="1"' + (s.requireOutPhoto === '1' ? ' selected' : '') + '>مطلوبة</option><option value="0"' + (s.requireOutPhoto === '0' ? ' selected' : '') + '>غير مطلوبة</option></select><br><button class="btn b" id="go">حفظ</button></div>' + (r.sheetUrl ? '<div class="card"><b>قاعدة البيانات (Google Sheets)</b><div class="s" style="font-size:13px;color:var(--mut);margin:6px 0">كل البيانات محفوظة في هذا الملف على حساب جوجل الخاص بك:</div><a class="btn o b" target="_blank" href="' + esc(r.sheetUrl) + '">فتح الجدول</a></div>' : '');
+    $('#go').onclick = function () { var p = {}; ['radius', 'pingMin', 'shiftStart', 'grace', 'maxAcc', 'challengeMinutes', 'challengeProb', 'maxChallenges', 'requireOutPhoto'].forEach(function (k) { p[k] = $('#' + k).value; }); busy(this, function () { return api('settingsSave', p).then(function () { toast('تم الحفظ'); }); }); };
   }, fail);
 };
 
