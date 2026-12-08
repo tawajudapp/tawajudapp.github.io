@@ -679,18 +679,73 @@ function supReps(v) {
     $('#q').oninput = function () { st.q = this.value; paint(); }; paint();
   }, fail);
 }
+/* ---------- كتالوج السلاسل ---------- */
+function chainPicker(cb, preset) {
+  api('chains').then(function (r) {
+    var g = (r && r.groups) || [];
+    if (!g.length) { toast('قائمة السلاسل فاضية'); return; }
+    var o = ov('<h3>اختر السلسلة والفرع</h3><select id="cs">' + g.map(function (x, i) { return '<option value="' + i + '">' + esc(x.chain) + ' — ' + x.items.length + ' فرع</option>'; }).join('') + '</select><input id="q" placeholder="🔍 ابحث باسم الفرع أو المنطقة" style="margin-top:10px"><div id="cl" style="max-height:44vh;overflow:auto;margin-top:10px"></div><button class="btn o b" id="nw" style="margin-top:10px">＋ فرع مش موجود؟ أضفه للقائمة</button><div class="info" style="margin-top:10px">الفرع اللي عليه ✓ مسجل عندك بالفعل. اللي عليه ⚠️ محتاج تحديد موقعه من شاشة «الفروع».</div>');
+    var ci = 0;
+    if (preset) { for (var k = 0; k < g.length; k++) { if (g[k].chain === preset) { ci = k; break; } } }
+    var cur = g[ci];
+    $('#cs', o).value = String(ci);
+    function paint() {
+      var q = ($('#q', o).value || '').trim();
+      var items = cur.items.filter(function (x) { return !q || (x.branch + ' ' + x.area).indexOf(q) >= 0; });
+      $('#cl', o).innerHTML = items.length ? items.map(function (x) {
+        return '<div class="li" data-i="' + x.id + '"><div style="font-size:20px">' + (x.done ? '✓' : (x.hasGeo ? '🏬' : '⚠️')) + '</div><div class="m"><div class="t">' + esc(x.branch) + '</div><div class="s">' + esc(x.area || '') + (x.hasGeo ? ' · 📍 محدد' : ' · بلا موقع') + '</div></div>›</div>';
+      }).join('') : '<div class="empty">لا يوجد فرع بالاسم ده. اضغط «أضفه للقائمة».</div>';
+      $('#cl', o).querySelectorAll('[data-i]').forEach(function (e) { e.onclick = function () { var id = e.getAttribute('data-i'); o.close(); cb(id); }; });
+    }
+    $('#cs', o).onchange = function () { cur = g[+this.value] || { items: [] }; paint(); };
+    $('#q', o).oninput = paint;
+    $('#nw', o).onclick = function () { o.close(); chainAdd(cur.chain); };
+    paint();
+  }, fail);
+}
+function chainAdd(chainName) {
+  var o = ov('<h3>إضافة فرع لقائمة السلاسل</h3><label>السلسلة</label><input id="c" value="' + esc(chainName || '') + '"><label>اسم الفرع / المنطقة</label><input id="b" placeholder="مثال: المعادي - شارع 9"><button class="btn o b" id="gp" style="margin-top:12px">📍 استخدم موقعي الحالي</button><div class="row2"><div><label>خط العرض</label><input id="la" dir="ltr" inputmode="decimal"></div><div><label>خط الطول</label><input id="lo" dir="ltr" inputmode="decimal"></div></div><div class="info">لو مش واقف في الفرع سيب الإحداثيات فاضية، وحددها بعدين من «الفروع».</div><br><button class="btn b" id="go">حفظ في القائمة</button>');
+  $('#gp', o).onclick = function () { var x = this; busy(x, function () { return bestPos(15000, 15).then(function (p) { $('#la', o).value = p.lat.toFixed(6); $('#lo', o).value = p.lng.toFixed(6); toast('تم (دقة ±' + Math.round(p.acc) + ' م)'); }, function (e) { throw e; }); }); };
+  $('#go', o).onclick = function () { busy(this, function () { return api('chainSave', { chain: $('#c', o).value, branch: $('#b', o).value, lat: $('#la', o).value, lng: $('#lo', o).value }).then(function () { o.close(); toast('أُضيف للقائمة'); render(); }); }); };
+}
 function repForm(x, r) {
-  api('branches').then(function (b) {
-    var sel = x ? x.branchIds : [];
+  Promise.all([api('branches'), api('chains')]).then(function (res) {
+    var b = res[0], ch = res[1];
+    var groups = (ch && ch.groups) || [];
+    var BR = b.items.slice();
+    var sel = x ? (x.branchIds || []).slice() : [];
+    var chainNames = [];
+    groups.forEach(function (g) { if (chainNames.indexOf(g.chain) < 0) chainNames.push(g.chain); });
+    BR.forEach(function (z) { if (z.chain && chainNames.indexOf(z.chain) < 0) chainNames.push(z.chain); });
     var sups = (r && r.sups && r.sups.length) ? '<label>المشرف المسؤول</label><select id="sp">' + r.sups.map(function (s) { return '<option value="' + s.id + '"' + ((x && x.supId === s.id) || (!x && s.id === S.user.id) ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>' : '';
-    var o = ov('<h3>' + (x ? 'تعديل منسق/مروج' : 'منسق/مروج جديد') + '</h3><label>الاسم</label><input id="n" value="' + esc(x ? x.name : '') + '"><div class="row2"><div><label>الكود</label><input id="c" dir="ltr" autocapitalize="none" value="' + esc(x ? x.code : '') + '"></div><div><label>الهاتف</label><input id="ph" dir="ltr" inputmode="tel" value="' + esc(x ? x.phone : '') + '"></div></div>' + sups + '<label>نوع المنسق/المروج</label><select id="ty"><option value="fixed"' + (x && x.type === 'fixed' ? ' selected' : '') + '>ثابت داخل فرع واحد</option><option value="mobile"' + (x && x.type === 'mobile' ? ' selected' : '') + '>متنقل بين أكثر من فرع</option></select><label>الفرع / الفروع</label><div id="brs">' +
-      (b.items.length ? b.items.map(function (z) { return '<label class="ck"><input type="checkbox" value="' + z.id + '"' + (sel.indexOf(z.id) >= 0 ? ' checked' : '') + '>' + esc(z.name) + (z.chain ? ' <small style="color:var(--mut)">(' + esc(z.chain) + ')</small>' : '') + '</label>'; }).join('') : '<div class="info">لا توجد فروع. أضف الفروع من «المزيد ← الفروع» أولاً.</div>') + '</div>' + (x ? '' : '<label>الرمز السري (اتركه فارغاً لتوليد رمز تلقائي)</label><input id="pn" inputmode="numeric" dir="ltr">') + '<br><button class="btn b" id="go">حفظ</button>');
+    var o = ov('<h3>' + (x ? 'تعديل منسق/مروج' : 'منسق/مروج جديد') + '</h3><label>الاسم</label><input id="n" value="' + esc(x ? x.name : '') + '"><div class="row2"><div><label>الكود</label><input id="c" dir="ltr" autocapitalize="none" value="' + esc(x ? x.code : '') + '"></div><div><label>الهاتف</label><input id="ph" dir="ltr" inputmode="tel" value="' + esc(x ? x.phone : '') + '"></div></div>' + sups + '<label>نوع المنسق/المروج</label><select id="ty"><option value="fixed"' + (x && x.type === 'fixed' ? ' selected' : '') + '>ثابت داخل فرع واحد</option><option value="mobile"' + (x && x.type === 'mobile' ? ' selected' : '') + '>متنقل بين أكثر من فرع</option></select><label>السلسلة</label><select id="chf"><option value="">كل السلاسل</option>' + chainNames.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('') + '</select><div id="brs" style="margin-top:8px"></div><button class="btn o sm" id="addc" style="margin-top:8px">＋ إضافة فرع من قائمة السلاسل</button>' + (x ? '' : '<label>الرمز السري (اتركه فارغاً لتوليد رمز تلقائي)</label><input id="pn" inputmode="numeric" dir="ltr">') + '<br><button class="btn b" id="go">حفظ</button>');
+    function paint() {
+      var f = $('#chf', o).value;
+      var l = BR.filter(function (z) { return !f || z.chain === f; });
+      $('#brs', o).innerHTML = l.length ? l.map(function (z) { return '<label class="ck"><input type="checkbox" value="' + z.id + '"' + (sel.indexOf(z.id) >= 0 ? ' checked' : '') + '>' + esc(z.name) + (z.lat === '' ? ' <small style="color:#b91c1c">⚠️ بلا موقع</small>' : '') + '</label>'; }).join('') : '<div class="info">لا توجد فروع لهذه السلسلة بعد. اضغط «إضافة فرع من قائمة السلاسل».</div>';
+      $('#brs', o).querySelectorAll('input').forEach(function (i) { i.onchange = function () { var k = sel.indexOf(this.value); if (this.checked && k < 0) sel.push(this.value); if (!this.checked && k >= 0) sel.splice(k, 1); }; });
+    }
+    $('#chf', o).onchange = paint; paint();
+    $('#addc', o).onclick = function () {
+      var btn = this;
+      chainPicker(function (cid) {
+        busy(btn, function () { return api('branchFromChain', { chainId: cid }).then(function (rr) {
+          var nb = rr.item;
+          if (!BR.filter(function (z) { return z.id === nb.id; }).length) BR.push(nb);
+          if (sel.indexOf(nb.id) < 0) sel.push(nb.id);
+          if (nb.chain && chainNames.indexOf(nb.chain) < 0) chainNames.push(nb.chain);
+          $('#chf', o).value = nb.chain || '';
+          toast(nb.lat === '' ? 'أُضيف الفرع — بلا موقع، ثبّته من «الفروع»' : 'أُضيف الفرع');
+          paint();
+        }); });
+      }, $('#chf', o).value);
+    };
     $('#go', o).onclick = function () {
-      var ids = [].slice.call(o.querySelectorAll('#brs input:checked')).map(function (i) { return i.value; });
-      busy(this, function () { return api('repSave', { id: x ? x.id : '', name: $('#n', o).value, code: $('#c', o).value, phone: $('#ph', o).value, type: $('#ty', o).value, branchIds: ids, pin: $('#pn', o) ? $('#pn', o).value : '', supId: $('#sp', o) ? $('#sp', o).value : '' }).then(function (res) { o.close(); if (res.pin) showPin(res.user, res.pin); else toast('تم الحفظ'); render(); }); });
+      busy(this, function () { return api('repSave', { id: x ? x.id : '', name: $('#n', o).value, code: $('#c', o).value, phone: $('#ph', o).value, type: $('#ty', o).value, branchIds: sel, pin: $('#pn', o) ? $('#pn', o).value : '', supId: $('#sp', o) ? $('#sp', o).value : '' }).then(function (res) { o.close(); if (res.pin) showPin(res.user, res.pin); else toast('تم الحفظ'); render(); }); });
     };
   }, fail);
 }
+
 function showPin(u, pin) {
   var o = ov('<h3>✅ تم إنشاء الحساب</h3><div class="card" style="background:var(--pl);text-align:center">الكود: <b dir="ltr">' + esc(u.code) + '</b><br>الرمز السري: <b dir="ltr" style="font-size:28px">' + esc(pin) + '</b></div><div class="info">سلّم الرمز للمنسق/المروج الآن. لن يظهر مرة أخرى (تقدر تعيد ضبطه). أول جهاز يسجل منه الدخول يُربط بالحساب.</div><button class="btn b" id="ok">تم</button>');
   $('#ok', o).onclick = o.close;
@@ -889,8 +944,9 @@ PAGES.violations = function (v) {
   api('violations').then(function (r) { $('#b').innerHTML = '<div class="card"><b>إجمالي الغرامات:</b> ' + r.total + ' ج</div>' + (r.items.length ? '<div class="card">' + r.items.map(function (x) { return '<div class="li" style="cursor:default"><div class="m"><div class="t">' + esc(x.userName) + ' — ' + esc(x.type) + '</div><div class="s">' + fDT(x.ts) + ' · بواسطة ' + esc(x.by) + (x.note ? ' · ' + esc(x.note) : '') + '</div></div><b>' + esc(x.amount) + ' ج</b></div>'; }).join('') + '</div>' : '<div class="empty">لا توجد مخالفات</div>'); }, fail);
 };
 PAGES.branches = function (v) {
-  v.innerHTML = topbar('الفروع والإحداثيات', (S.user.role === 'admin' ? '<button class="btn sm l" id="ra">تطبيق النطاق</button>' : '') + '<button class="btn sm" id="nw">＋ فرع</button>') + '<div class="page" style="padding-top:12px" id="b">' + spin() + '</div>'; bindBack();
+  v.innerHTML = topbar('الفروع والإحداثيات', (S.user.role === 'admin' ? '<button class="btn sm l" id="ra">تطبيق النطاق</button>' : '') + '<button class="btn sm l" id="ac">＋ سلسلة</button><button class="btn sm" id="nw">＋ فرع</button>') + '<div class="page" style="padding-top:12px" id="b">' + spin() + '</div>'; bindBack();
   $('#nw').onclick = function () { branchForm(); };
+  $('#ac').onclick = function () { chainPicker(function (cid) { api('branchFromChain', { chainId: cid }).then(function (rr) { var nb = rr.item; toast('تمت إضافة الفرع'); if (nb.lat === '') branchForm(nb); else render(); }, fail); }); };
   api('branches').then(function (r) {
     if ($('#ra')) $('#ra').onclick = function () { var b = this; if (!confirm('تطبيق نطاق ' + r.radius + ' م (النطاق الافتراضي في الإعدادات) على كل الفروع النشطة؟')) return; busy(b, function () { return api('branchRadiusAll', { radius: r.radius }).then(function (x) { toast('تم تحديث ' + x.count + ' فرع إلى ' + x.radius + ' م'); render(); }); }); };
     $('#b').innerHTML = '<div class="info">نصيحة: وأنت واقف داخل الفرع اضغط «استخدم موقعي الحالي» لتحديد الإحداثيات بدقة.</div>' + (r.items.length ? '<div class="card">' + r.items.map(function (b) { return '<div class="li" data-i="' + b.id + '"><div style="font-size:22px">🏬</div><div class="m"><div class="t">' + esc(b.name) + (b.chain ? ' <small style="color:var(--mut)">' + esc(b.chain) + '</small>' : '') + '</div><div class="s">' + (b.lat !== '' ? '📍 ' + (+b.lat).toFixed(5) + ', ' + (+b.lng).toFixed(5) + ' · النطاق ' + b.radius + ' م' : '⚠️ بلا إحداثيات') + '</div></div>›</div>'; }).join('') + '</div>' : '<div class="empty">لا توجد فروع. أضف أول فرع.</div>');
